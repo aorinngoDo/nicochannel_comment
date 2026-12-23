@@ -1,0 +1,32 @@
+[project]
+name = "nicochannel-comment"
+version = "20261223"
+description = "nicochannel.jp (and sheeta) comment(s) downloader"
+readme = "README.md"
+requires-python = ">=3.10"
+license-files = ["LICENSE"]
+dependencies = [
+    "pathvalidate",
+    "prompt_toolkit",
+    "python-dateutil",
+    "sheeta-utils @ git+https://github.com/aorinngoDo/sheeta_utils.git@v1.0.0",
+]
+
+[project.scripts]
+nicochannel-comment = "nicochannel.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["nicochannel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

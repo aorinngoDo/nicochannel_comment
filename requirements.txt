@@ -1,4 +1,0 @@
-requests
-python-dateutil
-prompt_toolkit
-pathvalidate
