@@ -52,8 +52,11 @@ class SheetaVideoCommentGetter(sheeta_utils.SheetaVideo):
                 "group_id": self.video_info_dump.get("data", {}).get("video_page", {}).get("video_comment_setting", {}).get("comment_group_id")
             }
 
+            _destination = self.video_info_dump.get("data", {}).get("video_page", {}).get("comment_server_destination") or {}
+            _comment_server = "https://api.messaging.sheeta.com" if _destination.get("send_flag") is True else "https://comm-api.sheeta.com"
+
             try:
-                comments_request = requests.post(f"https://comm-api.sheeta.com/messages.history", json=_payload_json, headers=self.base_headers, params=_query, timeout=20)
+                comments_request = requests.post(f"{_comment_server}/messages.history", json=_payload_json, headers=self.base_headers, params=_query, timeout=20)
                 comments_request.raise_for_status()
                 comments_dump = comments_request.json()
                 self.comment_dumps.extend(comments_dump)
