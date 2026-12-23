@@ -2,7 +2,31 @@ name: Build Executable on push
 on: [push, workflow_dispatch]
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check-out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements.txt pytest
+
+      - name: Run Tests
+        run: |
+          pytest
+
   build:
+    needs: test
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
