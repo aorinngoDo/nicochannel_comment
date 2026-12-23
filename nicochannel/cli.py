@@ -5,11 +5,11 @@ import logging
 import os
 from typing import Optional
 
-from sheeta_utils import PageType, SheetaClient, SheetaUrl, Video, parse_url
+from sheeta_utils import PageType, SheetaClient, SheetaError, SheetaUrl, Video, parse_url
 
 from . import dialogs
 from .comments import fetch_comments
-from .output_path import default_path, expand_template, resolve_path
+from .output_path import avoid_other_videos_file, default_path, expand_template, resolve_path
 from .xml_writer import build_xml, save_xml
 
 logger = logging.getLogger(__name__)
@@ -48,13 +48,20 @@ def decide_path(video: Video, args: argparse.Namespace) -> Optional[str]:
     return resolve_path(requested, video)
 
 
-def download(client: SheetaClient, url: SheetaUrl, content_id: str, args: argparse.Namespace) -> None:
-    """動画1件のコメントを保存する."""
+def download(
+    client: SheetaClient, url: SheetaUrl, content_id: str, args: argparse.Namespace, used_paths: set[str]
+) -> None:
+    """動画1件のコメントを保存する. 保存先は used_paths に追加される."""
     video = client.get_video(content_id, url.channel_id)
+    if video.comment_group_id is None:
+        logger.warning('%s にはコメント欄がないため, スキップします.', video.title)
+        return
     path = decide_path(video, args)
     if path is None:
         logger.warning('キャンセルされました.')
         return
+    path = avoid_other_videos_file(path, video, used_paths)
+    used_paths.add(path)
     if os.path.exists(path):
         logger.info('%s は既に存在します.', path)
         return
@@ -74,19 +81,33 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.nico_url is None and args.batch:
         logger.error('URLが指定されていません.')
         return 1
-    nico_url = args.nico_url or str(dialogs.ask_url())
+    nico_url = args.nico_url or dialogs.ask_url()
     if not nico_url:
         logger.error('URLが入力されませんでした.')
         return 1
 
-    url = parse_url(nico_url)
-    if url.page_type is PageType.LIVE:
-        logger.error('%s は非対応のURLの可能性があります.', nico_url)
+    try:
+        url = parse_url(nico_url)
+        if url.page_type is PageType.LIVE:
+            logger.error('ライブのURLには対応していません: %s', nico_url)
+            return 1
+        client = SheetaClient(url.domain)
+        content_ids = select_content_ids(client, url, args.batch)
+    except SheetaError as e:
+        logger.error('%s は非対応のURLの可能性があります. (%s)', nico_url, e)
         return 1
 
-    client = SheetaClient(url.domain)
-    for content_id in select_content_ids(client, url, args.batch):
-        download(client, url, content_id, args)
+    failed = []
+    used_paths: set[str] = set()
+    for content_id in content_ids:
+        try:
+            download(client, url, content_id, args, used_paths)
+        except (SheetaError, OSError) as e:
+            logger.error('動画 %s のコメントを保存できませんでした: %s', content_id, e)
+            failed.append(content_id)
+    if failed:
+        logger.error('%d 件中 %d 件の動画で失敗しました: %s', len(content_ids), len(failed), ', '.join(failed))
+        return 1
 
     logger.info('処理が完了しました.')
     return 0

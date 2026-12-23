@@ -3,6 +3,7 @@
 import logging
 import unicodedata
 import xml.etree.ElementTree as ET
+from typing import Optional
 from xml.dom import minidom
 
 import dateutil.parser
@@ -41,6 +42,17 @@ def build_xml(comments: list[dict], comment_group_id: str, allow_broken_timestam
             'コメントのタイムスタンプが破損している可能性があるため, %d 件のコメントをスキップしました. '
             '保存するには --allow-broken-timestamp オプションを指定してください.', skipped)
     return packet
+
+
+def read_comment_group_id(path: str) -> Optional[str]:
+    """保存済みファイルがどの動画のものかを返す. 判別できない場合は None."""
+    try:
+        for _, element in ET.iterparse(path):
+            if element.tag == 'chat':
+                return element.get('thread')
+    except (ET.ParseError, OSError) as e:
+        logger.debug(e)
+    return None
 
 
 def save_xml(packet: ET.Element, path: str) -> None:
